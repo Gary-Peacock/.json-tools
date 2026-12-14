@@ -2,11 +2,15 @@ package pl.put.poznan.transformer.logic;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Objects;
 
 public class LineComparisonStrategy implements ComparisonStrategy {
 
     @Override
     public List<String> compare(String text1, String text2) {
+        Objects.requireNonNull(text1, "text1 nie może być null");
+        Objects.requireNonNull(text2, "text2 nie może być null");
+
         String[] lines1 = text1.split("\\R", -1);
         String[] lines2 = text2.split("\\R", -1);
 
