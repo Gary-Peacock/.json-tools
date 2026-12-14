@@ -9,7 +9,9 @@ import org.springframework.web.bind.annotation.*;
 import pl.put.poznan.transformer.logic.*;
 
 import java.util.Arrays;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 
 /**
  * Kontroler REST udostępniający operacje transformacji oraz porównywania struktur JSON.
@@ -23,7 +25,7 @@ public class JsonToolsTransformerController {
     private static final Logger logger = LoggerFactory.getLogger(JsonToolsTransformerController.class);
 
     /**
-     * Przetwarza wejściowy JSON za pomocą klass dekoratorów.
+     * Przetwarza wejściowy JSON za pomocą klas dekoratorów.
      *
      * @param json        wejściowy tekst w formacie JSON
      * @param transforms  tablica nazw transformacji do wykonania w zadanej kolejności
@@ -61,7 +63,8 @@ public class JsonToolsTransformerController {
                     case "":
                         break;
                     default:
-                        return ResponseEntity.status(HttpStatus.BAD_REQUEST).body("{\"error\": \"Nieznana transformacja: " + t + "\"}");
+                        return ResponseEntity.status(HttpStatus.BAD_REQUEST)
+                                .body("{\"error\": \"Nieznana transformacja: " + t + "\"}");
                 }
             }
 
@@ -71,26 +74,32 @@ public class JsonToolsTransformerController {
 
         } catch (JsonProcessingException | IllegalArgumentException e) {
             logger.warn("Błąd walidacji lub przetwarzania JSON: {}", e.getMessage());
-            return ResponseEntity.status(HttpStatus.BAD_REQUEST).body("{\"error\": \"Niepoprawny format JSON\"}");
+            return ResponseEntity.status(HttpStatus.BAD_REQUEST)
+                    .body("{\"error\": \"Niepoprawny format JSON\"}");
         }
     }
 
     /**
-     * Porównuje dwa dokumenty JSON przekazane w ciele żądania.
-     *
-     * @param request obiekt zawierający dwa teksty w formacie JSON do porównania
-     * @return odpowiedź HTTP z informacją o identyczności struktur lub komunikatem błędu
+     * Porównuje dwa teksty linia po linii.
+     * @param request obiekt zawierający dwa teksty do porównania
+     * @return odpowiedź HTTP z informacją o identyczności oraz listą różniących się linii
      */
     @RequestMapping(value = "/compare", method = RequestMethod.POST, consumes = "application/json", produces = "application/json")
-    public ResponseEntity<String> compare(@RequestBody CompareRequest request) {
+    public ResponseEntity<?> compare(@RequestBody(required = false) CompareRequest request) {
         if (request == null || request.getFirstJson() == null || request.getSecondJson() == null) {
-            return ResponseEntity.status(HttpStatus.BAD_REQUEST)
-                    .body("{\"error\": \"Wymagane są pola firstJson oraz secondJson\"}");
+            return ResponseEntity.status(HttpStatus.BAD_REQUEST).body(Map.of("error", "Wymagane są pola firstJson oraz secondJson"));
         }
 
-        logger.debug("Compare request received");
+        logger.info("Otrzymano żądanie porównania tekstów");
+        logger.debug("Tekst 1: {}, Tekst 2: {}", request.getFirstJson(), request.getSecondJson());
 
-        boolean areEqual = request.getFirstJson().equals(request.getSecondJson());
-        return ResponseEntity.ok(String.format("{\"equal\": %b}", areEqual));
+        Comparison comparison = new Comparison(new LineComparisonStrategy());
+        List<String> differences = comparison.compare(request.getFirstJson(), request.getSecondJson());
+
+        Map<String, Object> response = new LinkedHashMap<>();
+        response.put("equal", differences.isEmpty());
+        response.put("differences", differences);
+
+        return ResponseEntity.ok(response);
     }
 }
